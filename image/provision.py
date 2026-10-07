@@ -100,15 +100,26 @@ def uv_and_python() -> None:
 
 
 def warm_uv_cache() -> str:
-    """Fill the uv cache from the lock, then prove a sync needs no network."""
+    """Fill the uv cache from the lock, then prove a sync needs no network.
+
+    The sync installs the project itself, as the jobs' `uv sync --extra build` does: that needs the project's
+    build backend (hatchling), which only a sync that builds the project puts in the cache. Measured
+    2026-10-08 (docs/measurements.md, "uv without PyPI"): after a `--no-install-project` warm-up, a job's sync
+    with PyPI blocked fails fetching hatchling. The payload has no source tree, so each wheel package the
+    pyproject names gets an empty stand-in for the build."""
     python = VERSIONS["python"]["version"]
+    pyproject = tomllib.loads((PAYLOAD / "pyproject.toml").read_text())
+    wheel = pyproject.get("tool", {}).get("hatch", {}).get("build", {}).get("targets", {}).get("wheel", {})
     for name in ("warm", "prove"):
         project = pathlib.Path(f"/home/runner/cache-{name}")
         project.mkdir()
         for file in ("pyproject.toml", "uv.lock"):
             shutil.copy2(PAYLOAD / file, project / file)
+        for package in wheel.get("packages", []):
+            (project / package).mkdir(parents=True)
+            (project / package / "__init__.py").touch()
         sh("chown", "-R", "runner:runner", str(project))
-    sync = ["uv", "sync", "--frozen", "--extra", "build", "--no-install-project", "--python", python]
+    sync = ["uv", "sync", "--frozen", "--extra", "build", "--python", python]
     as_runner(*sync, cwd="/home/runner/cache-warm")
     # A fresh project directory, same cache, no network: fails if any locked
     # distribution or build requirement is missing from the cache.

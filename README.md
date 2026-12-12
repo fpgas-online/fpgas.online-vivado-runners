@@ -16,6 +16,13 @@ VM can reach GitHub and nothing else.
 | `image/` | Scripts that build the VM image and the Vivado disk |
 | `tools/` | Helpers for measurements |
 
+## When a job fails with a proxy refusal
+
+The VM reaches GitHub only, so a job gets its Python packages from the cache in the image. A change to
+`uv.lock` that adds or bumps a PyPI package needs a new runner image: build one with `image/build_image.py`
+and activate it. A bumped git dependency needs one only if its build backend is not in the cache yet
+([docs/measurements.md](docs/measurements.md), "uv without PyPI").
+
 ## Development
 
     uv run pytest

@@ -10,7 +10,7 @@ table inet vivado_runners {
 	chain input {
 		type filter hook input priority -10; policy accept;
 		iifname != "vrbr0" return
-		meta nfproto ipv4 udp dport 67 accept
+		ip daddr { 192.168.76.1, 255.255.255.255 } udp dport 67 accept
 		ip saddr 192.168.76.0/24 ip daddr 192.168.76.1 tcp dport 3128 accept
 		limit rate 10/second log prefix "vr-drop-in: "
 		counter drop

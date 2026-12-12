@@ -47,6 +47,16 @@ def test_node_locked_and_server_licences_are_machine_tied():
     assert mod.is_machine_tied(GENERIC + NODE_LOCKED)
 
 
+@pytest.mark.parametrize("licence", [NODE_LOCKED, FLOATING], ids=["node-locked", "server"])
+def test_a_byte_order_mark_or_old_line_ends_do_not_hide_a_licence(licence):
+    text = licence.decode("ascii")
+    assert mod.is_machine_tied(b"\xef\xbb\xbf" + licence)
+    assert mod.is_machine_tied(text.encode("utf-16"))  # with its byte order mark
+    assert mod.is_machine_tied(text.encode("utf-16-le"))  # without one
+    assert mod.is_machine_tied(b"# a comment\r" + licence.replace(b"\n", b"\r"))
+    assert mod.is_machine_tied(licence.replace(b"\n", b"\r\n"))
+
+
 def test_only_machine_tied_licence_files_are_reported(tmp_path):
     source = tmp_path / "2025.2"
     (source / "data/ip/core_licenses").mkdir(parents=True)

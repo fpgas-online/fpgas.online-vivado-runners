@@ -39,12 +39,19 @@ CANDIDATE_MAX_BYTES = 1 << 20
 
 
 def _text(data: bytes) -> str:
-    """Licence text from bytes in any encoding an editor might have saved it in."""
+    """Licence text from bytes in any encoding an editor might have saved it in, with \\n line ends and no byte
+    order mark: either of them would hide the first keyword of a line from LICENCE_LINE."""
+    return _decoded(data).removeprefix("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _decoded(data: bytes) -> str:
     if data.startswith((b"\xff\xfe", b"\xfe\xff")) or b"\x00" in data[:200]:
         try:
             return data.decode("utf-16")
         except UnicodeDecodeError:
             return data.replace(b"\x00", b"").decode("latin-1")
+    if data.startswith(b"\xef\xbb\xbf"):
+        data = data[3:]
     return data.decode("latin-1")
 
 

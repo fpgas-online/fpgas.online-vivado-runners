@@ -1,11 +1,13 @@
+import http.server
 import json
+import threading
 
 import jwt
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from vivado_runners.github import GitHubClient, GitHubError, JitRunner, Runner
+from vivado_runners.github import GitHubClient, GitHubError, JitRunner, Runner, urllib_transport
 
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 KEY_PEM = KEY.private_bytes(
@@ -112,3 +114,29 @@ def test_errors_carry_status_and_body():
         client(Recorder((401, {"message": "Bad credentials"}))).list_runners()
     assert e.value.status == 401
     assert "Bad credentials" in str(e.value)
+
+
+def test_a_redirect_is_returned_as_an_error_and_the_token_goes_nowhere_else():
+    seen = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen.append((self.path, self.headers["Authorization"]))
+            self.send_response(302 if self.path == "/start" else 200)
+            self.send_header("Location", "/elsewhere")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        url = f"http://127.0.0.1:{server.server_port}/start"
+        status, _ = urllib_transport("GET", url, {"Authorization": "Bearer secret"}, None)
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert status == 302
+    assert seen == [("/start", "Bearer secret")]
